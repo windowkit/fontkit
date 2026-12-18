@@ -122,6 +122,8 @@ export default class WOFF2Font extends TTFFont {
         return super._getBaseGlyph(glyph, characters);
       }
     }
+
+    return this._glyphs[glyph];
   }
 
   _transformGlyfTable() {
