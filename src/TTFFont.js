@@ -5,6 +5,7 @@ import Directory from './tables/directory';
 import tables from './tables';
 import CmapProcessor from './CmapProcessor';
 import LayoutEngine from './layout/LayoutEngine';
+import Glyph from './glyph/Glyph';
 import TTFGlyph from './glyph/TTFGlyph';
 import CFFGlyph from './glyph/CFFGlyph';
 import SBIXGlyph from './glyph/SBIXGlyph';
@@ -35,6 +36,7 @@ export default class TTFFont {
     this._directoryPos = this.stream.pos;
     this._tables = {};
     this._glyphs = {};
+    this._baseGlyphs = {};
     this._decodeDirectory();
 
     // define properties for each table to lazily parse
@@ -384,17 +386,23 @@ export default class TTFFont {
     return this._layoutEngine.getAvailableFeatures(script, language);
   }
 
+  // Returns the outline glyph. Color glyphs have the same ids and draw with
+  // these, so the two are cached separately.
   _getBaseGlyph(glyph, characters = []) {
-    if (!this._glyphs[glyph]) {
+    if (!this._baseGlyphs[glyph]) {
       if (this.directory.tables.glyf) {
-        this._glyphs[glyph] = new TTFGlyph(glyph, characters, this);
+        this._baseGlyphs[glyph] = new TTFGlyph(glyph, characters, this);
 
       } else if (this.directory.tables['CFF '] || this.directory.tables.CFF2) {
-        this._glyphs[glyph] = new CFFGlyph(glyph, characters, this);
+        this._baseGlyphs[glyph] = new CFFGlyph(glyph, characters, this);
+
+      } else {
+        // Fonts with only bitmaps have no outlines, but still have metrics:
+        this._baseGlyphs[glyph] = new Glyph(glyph, characters, this);
       }
     }
 
-    return this._glyphs[glyph] || null;
+    return this._baseGlyphs[glyph];
   }
 
   /**
@@ -415,7 +423,7 @@ export default class TTFFont {
         this._glyphs[glyph] = new COLRGlyph(glyph, characters, this);
 
       } else {
-        this._getBaseGlyph(glyph, characters);
+        this._glyphs[glyph] = this._getBaseGlyph(glyph, characters);
       }
     }
 
