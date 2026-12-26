@@ -2,6 +2,9 @@
 
 ### Unreleased
 
+- Keep the places of a context's input sequence as the lookups it calls insert and delete glyphs, like HarfBuzz, so a record for a glyph that is gone is skipped instead of throwing.
+- Apply reverse chaining substitutions that are reached through extension lookups from the end of the run.
+- Move the later glyph of a cursive join in a lookup without the right-to-left flag, which had moved the earlier one.
 - Fix a crash when drawing a COLR layer that is a composite glyph, as in the Twemoji and OpenMoji fonts built with nanoemoji, and the empty layers it left in color glyphs drawn after it.
 - Return a WOFF2 glyph that is already loaded from `_getBaseGlyph`, so the layers of a WOFF2 COLR glyph no longer lose their glyph the second time they are read.
 - Fix a stack overflow in `bbox` and `render` for glyphs of COLR fonts that have no color record, a crash for COLR version 1 fonts that have only paint records, which now fall back to their outlines, and a crash when subsetting COLR fonts.
