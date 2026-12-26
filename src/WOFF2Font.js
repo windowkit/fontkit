@@ -130,7 +130,11 @@ export class WOFF2Font extends TTFFont {
         if (!this._transformedGlyphs) {
           this._transformGlyfTable();
         }
-        return (this._baseGlyphs[glyph] = new WOFF2Glyph(glyph, characters, this));
+        return (this._baseGlyphs[glyph] = new WOFF2Glyph(
+          glyph,
+          characters,
+          this,
+        ));
       } else {
         return super._getBaseGlyph(glyph, characters);
       }
