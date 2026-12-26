@@ -15,6 +15,7 @@ dependent names its URL:
 | --- | --- |
 | Decoded structs hold their hidden fields in private fields of a class, not `Object.defineProperties`: a face's first shaping takes a quarter less time (#4, `src/restructure.js`; on upstream's master of 2026-10-28, 23.3 ms against 17.5 for SourceSansPro, the median of fifteen fresh processes) | Not offered. The change belongs in [restructure](https://github.com/foliojs/restructure)'s `Struct#_setup` ([sidorares/ntk#437](https://github.com/sidorares/ntk/issues/437)) |
 | `fontkit.setBrotliDecompressor` hands a build what decompresses a WOFF2, so a browser build that runs where there is a native Brotli can use it. Data that does not decompress to the size the table directory gives is an error (#5, #6, `src/WOFF2Font.js`) | Not offered yet. The Node build's own native Brotli, which was the rest of #5, is upstream's now |
+| A CFF font whose top DICT has `FDSelect` before `CharStrings` is read: a format 0 `FDSelect` is as long as `CharStrings`, so its pointer is lazy, as the charset's is (`src/cff/CFFTop.js`, [sidorares/ntk#648](https://github.com/sidorares/ntk/issues/648)) | Not offered yet |
 | The browser build in one file as well, `dist/browser-module.mjs`, for a dependent that carries the build itself rather than installing it. ntk does (`rolldown.config.ts`) | Fork only |
 
 It also has, from upstream's master, what fontkit has not released since

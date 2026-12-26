@@ -231,6 +231,25 @@ describe('glyphs', function () {
       assert.equal(glyph.bbox.maxY, 530);
     });
 
+    it('should read an FDSelect written before CharStrings', function () {
+      // Its top DICT has FDSelect, in format 0 and so as long as CharStrings,
+      // ahead of the CharStrings that says how long that is
+      let font = fontkit.openSync(
+        new URL(
+          'data/NotoSansCJK/NotoSansCJKjp-Regular-subset.otf',
+          import.meta.url,
+        ),
+      );
+      let cff = font['CFF '];
+      assert.deepEqual(cff.topDict.FDSelect.fds, [1, 0, 2, 2]);
+      assert.equal(cff.fdForGlyph(3), 2);
+      let glyph = font.glyphForCodePoint(0x3001);
+      assert.equal(
+        glyph.path.toSVG(),
+        'M273 -56L341 2C279 75 189 166 117 224L52 167C123 109 209 23 273 -56Z',
+      );
+    });
+
     it('should get the correct fd index', function () {
       let cff = font['CFF '];
       // FDSelect ranges
