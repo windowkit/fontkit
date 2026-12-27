@@ -1,4 +1,5 @@
 import * as fontkit from 'fontkit';
+import assert from 'assert';
 
 describe('issues', function () {
     describe('#282 - ReferenceError: Cannot access \'c3x\' before initialization', function () {
