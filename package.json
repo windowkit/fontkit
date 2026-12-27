@@ -25,6 +25,9 @@
     "coverage": "c8 mocha"
   },
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "sideEffects": [
     "./src/base.js",
     "./src/index.js",

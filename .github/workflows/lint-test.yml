@@ -29,3 +29,25 @@ jobs:
         run: npm run format:check
       - name: Run tests
         run: npm test
+
+  # The oldest Node `engines` admits, held to less than the tests: it builds,
+  # and the built package shapes a word.
+  smoke:
+    name: smoke (20)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Shape a word with the built package
+        run: |
+          node -e "
+            import('fontkit').then((fontkit) => {
+              const font = fontkit.openSync('test/data/OpenSans/OpenSans-Regular.ttf');
+              if (font.layout('smoke').glyphs.length !== 5) process.exit(1);
+            });
+          "
