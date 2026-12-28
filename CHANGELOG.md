@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Keep the characters of a glyph that a multiple substitution deletes on a neighbouring glyph, like HarfBuzz keeps its cluster, so glyphs still map back to all of the text.
 - Kern two letters with a default ignorable character between them, such as a soft hyphen or a zero-width joiner, like HarfBuzz.
 - Pass over default ignorable characters, such as zero-width joiners and soft hyphens, in the input and the context of a substitution or positioning rule that does not name them, like HarfBuzz.
 - Give a Mongolian variation selector the features of its letter, like HarfBuzz, so that a font's variant is picked.
