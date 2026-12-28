@@ -143,4 +143,83 @@ describe('lookups in synthetic fonts', function () {
       ],
     );
   });
+
+  describe('default ignorables in the context of a rule', function () {
+    // the last lookup, called by each rule: b becomes d
+    const toD = lookup(1, [...u16(2, 8, 1, 4), ...coverage(2)]);
+    const ids = (font, text) => font.layout(text).glyphs.map((g) => g.id);
+    // an ignorable is drawn as the space, which these fonts do not have
+    const drawn = (font, text) => ids(font, text).filter((id) => id !== 0);
+
+    // b after a, c and before c, by glyph, by class and by coverage
+    const rules = {
+      glyphs: [
+        ...u16(1, 8, 1, 14),
+        ...coverage(2),
+        ...u16(1, 4, 2, 3, 1, 1, 1, 3, 1, 0, 1),
+      ],
+      classes: [
+        ...u16(2, 18, 24, 36, 48, 3, 0, 0, 60),
+        ...coverage(2),
+        ...u16(1, 1, 3, 1, 2, 3),
+        ...u16(1, 1, 3, 1, 2, 3),
+        ...u16(1, 1, 3, 1, 2, 3),
+        ...u16(1, 4, 2, 3, 1, 1, 1, 3, 1, 0, 1),
+      ],
+      coverages: [
+        ...u16(3, 2, 24, 30, 1, 36, 1, 42, 1, 0, 1, 0),
+        ...coverage(3),
+        ...coverage(1),
+        ...coverage(2),
+        ...coverage(3),
+      ],
+    };
+
+    for (let [name, rule] of Object.entries(rules)) {
+      it(`passes over them in a rule by ${name}`, function () {
+        let font = makeFont({
+          GSUB: layoutTable('calt', [lookup(6, rule), toD]),
+        });
+        assert.deepEqual(ids(font, 'acbc'), [1, 3, 4, 3]);
+        assert.deepEqual(ids(font, 'cabc'), [3, 1, 2, 3]);
+        // joiners, a non-joiner and a soft hyphen
+        assert.deepEqual(
+          drawn(font, 'a\u200dc\u200d\u200db\u200dc'),
+          [1, 3, 4, 3],
+        );
+        assert.deepEqual(drawn(font, 'ac\u200cb\u00adc'), [1, 3, 4, 3]);
+        // a variation selector may be there for the font to see
+        assert.deepEqual(drawn(font, 'acb\u180bc'), [1, 3, 2, 3]);
+      });
+    }
+
+    it('passes over them in reverse chaining, whose backtrack is nearest first', function () {
+      let reverse = [
+        ...u16(1, 20, 2, 26, 32, 1, 38, 1, 4),
+        ...u16(0),
+        ...coverage(2),
+        ...coverage(3),
+        ...coverage(1),
+        ...coverage(3),
+      ];
+      let font = makeFont({ GSUB: layoutTable('calt', [lookup(8, reverse)]) });
+      assert.deepEqual(ids(font, 'acbc'), [1, 3, 4, 3]);
+      assert.deepEqual(ids(font, 'cabc'), [3, 1, 2, 3]);
+      assert.deepEqual(drawn(font, 'a\u200dc\u200db\u200dc'), [1, 3, 4, 3]);
+    });
+
+    it('passes over them in the context of a positioning rule', function () {
+      let font = makeFont({
+        GPOS: layoutTable('kern', [
+          lookup(8, rules.coverages),
+          // b is 50 wider
+          lookup(1, [...u16(1, 8, 4, 50), ...coverage(2)]),
+        ]),
+      });
+      for (let text of ['acbc', 'ac\u200db\u200cc', 'acb\u180bc']) {
+        let { positions } = font.layout(text);
+        assert.equal(positions[text.indexOf('b')].xAdvance, 650, escape(text));
+      }
+    });
+  });
 });
