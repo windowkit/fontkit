@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Pass over default ignorable characters, such as zero-width joiners and soft hyphens, in the input and the context of a substitution or positioning rule that does not name them, like HarfBuzz.
+- Give a Mongolian variation selector the features of its letter, like HarfBuzz, so that a font's variant is picked.
 - Keep the places of a context's input sequence as the lookups it calls insert and delete glyphs, like HarfBuzz, so a record for a glyph that is gone is skipped instead of throwing.
 - Apply reverse chaining substitutions that are reached through extension lookups from the end of the run.
 - Move the later glyph of a cursive join in a lookup without the right-to-left flag, which had moved the earlier one.
