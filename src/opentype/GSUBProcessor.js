@@ -67,6 +67,34 @@ export default class GSUBProcessor extends OTProcessor {
     return lookup.lookupType === 8;
   }
 
+  // The characters of a glyph about to be deleted stay in the run, as its
+  // cluster stays in HarfBuzz's: what maps glyphs back to text, a caret, say,
+  // lost them otherwise. They go to the glyph the same substitution made after
+  // it, where there is one, and else to the last glyph before it that has any.
+  keepCharacters(index) {
+    let gone = this.glyphs[index].codePoints;
+    if (!gone.length) {
+      return;
+    }
+
+    let next = this.glyphs[index + 1];
+    if (next && next.isMultiplied && !next.codePoints.length) {
+      next.codePoints = gone;
+      return;
+    }
+
+    for (let i = index - 1; i >= 0; i--) {
+      if (this.glyphs[i].codePoints.length) {
+        this.glyphs[i].codePoints = this.glyphs[i].codePoints.concat(gone);
+        return;
+      }
+    }
+
+    if (next) {
+      next.codePoints = gone.concat(next.codePoints);
+    }
+  }
+
   // HarfBuzz leaves to the font's rules the characters they may name on
   // purpose: the ones that pick a variant, and the joiners. A non-joiner is
   // passed over in a context alone, and a joiner in an input as well, but for
@@ -135,6 +163,7 @@ export default class GSUBProcessor extends OTProcessor {
             break;
         }
 
+        this.glyphIterator.changed();
         return true;
       }
 
@@ -142,10 +171,12 @@ export default class GSUBProcessor extends OTProcessor {
         let index = this.coverageIndex(table.coverage);
         if (index !== -1) {
           let sequence = table.sequences.get(index);
+          this.glyphIterator.changed();
 
           if (sequence.length === 0) {
             // If the sequence length is zero, delete the glyph.
             // The OpenType spec disallows this, but seems like Harfbuzz and Uniscribe allow it.
+            this.keepCharacters(this.glyphIterator.index);
             this.glyphs.splice(this.glyphIterator.index, 1);
 
             // Continue with the glyph that followed the deleted one
@@ -192,6 +223,7 @@ export default class GSUBProcessor extends OTProcessor {
             userIndex = 0;
           }
           this.glyphIterator.cur.id = alternates[userIndex];
+          this.glyphIterator.changed();
           return true;
         }
 
@@ -299,6 +331,7 @@ export default class GSUBProcessor extends OTProcessor {
           }
 
           this.glyphs[this.glyphIterator.index] = ligatureGlyph;
+          this.glyphIterator.changed();
           return true;
         }
 
@@ -340,6 +373,7 @@ export default class GSUBProcessor extends OTProcessor {
           )
         ) {
           this.glyphIterator.cur.id = table.substitute.get(index);
+          this.glyphIterator.changed();
           return true;
         }
 

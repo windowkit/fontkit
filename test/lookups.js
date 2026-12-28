@@ -144,6 +144,82 @@ describe('lookups in synthetic fonts', function () {
     );
   });
 
+  // a sequence of no glyphs deletes, and of two makes both
+  const multiple = (glyph, ...sequence) => [
+    ...u16(1, 8, 1, 14),
+    ...coverage(glyph),
+    ...u16(sequence.length, ...sequence),
+  ];
+  const characters = (run) =>
+    run.glyphs.map((g) => [g.id, String.fromCodePoint(...g.codePoints)]);
+
+  it('keeps the characters of a deleted glyph on the one before it', function () {
+    let font = makeFont({
+      GSUB: layoutTable('calt', [lookup(2, multiple(2))]),
+    });
+    assert.deepEqual(characters(font.layout('abc')), [
+      [1, 'ab'],
+      [3, 'c'],
+    ]);
+  });
+
+  it('gives a deleted first glyph’s characters to the one after it', function () {
+    let font = makeFont({
+      GSUB: layoutTable('calt', [lookup(2, multiple(1))]),
+    });
+    assert.deepEqual(characters(font.layout('ab')), [[2, 'ab']]);
+  });
+
+  it('keeps them in what replaced the glyph, where that goes on', function () {
+    // a becomes d e, then d is deleted
+    let font = makeFont({
+      GSUB: layoutTable('calt', [
+        lookup(5, [...u16(3, 1, 2, 16, 0, 1, 0, 2), ...coverage(1)]),
+        lookup(2, multiple(1, 4, 5)),
+        lookup(2, multiple(4)),
+      ]),
+    });
+    assert.deepEqual(characters(font.layout('ba')), [
+      [2, 'b'],
+      [5, 'a'],
+    ]);
+  });
+
+  it('walks ignored glyphs again once a substitution changes which those are', function () {
+    // a, forty marks, b, c. A rule that ignores marks matches a b, makes b a
+    // mark, and calls another that looks past a for c. Walks as long as this
+    // are remembered, and the one from a no longer comes to where it did
+    const ignoringMarks = (type, subtable) =>
+      withOffsets([type, 8], [subtable]);
+    let font = makeFont({
+      GDEF: [
+        ...u32(0x00010000),
+        ...u16(12, 0, 0, 0),
+        // a to d are bases and e is a mark
+        ...u16(1, 1, 5, 1, 1, 1, 1, 3),
+      ],
+      GSUB: layoutTable('calt', [
+        ignoringMarks(6, [
+          ...u16(3, 0, 2, 22, 28, 0, 2, 1, 1, 0, 2),
+          ...coverage(1),
+          ...coverage(2),
+        ]),
+        // b becomes e
+        lookup(1, [...u16(2, 8, 1, 5), ...coverage(2)]),
+        ignoringMarks(6, [
+          ...u16(3, 0, 1, 18, 1, 24, 1, 0, 3),
+          ...coverage(1),
+          ...coverage(3),
+        ]),
+        // a becomes d
+        lookup(1, [...u16(2, 8, 1, 4), ...coverage(1)]),
+      ]),
+    });
+    let marks = 'e'.repeat(40);
+    let ids = font.layout(`a${marks}bc`).glyphs.map((g) => g.id);
+    assert.deepEqual(ids, [4, ...Array(41).fill(5), 3]);
+  });
+
   describe('default ignorables in the context of a rule', function () {
     // the last lookup, called by each rule: b becomes d
     const toD = lookup(1, [...u16(2, 8, 1, 4), ...coverage(2)]);
