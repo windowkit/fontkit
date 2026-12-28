@@ -1,6 +1,58 @@
 import OTProcessor from './OTProcessor';
 import GlyphInfo from './GlyphInfo';
 
+// The features HarfBuzz's Indic shapers apply with the joiners left to them,
+const INDIC_FEATURES = new Set([
+  'nukt',
+  'akhn',
+  'rphf',
+  'rkrf',
+  'pref',
+  'blwf',
+  'abvf',
+  'half',
+  'pstf',
+  'vatu',
+  'cjct',
+  'pres',
+  'abvs',
+  'blws',
+  'psts',
+  'haln',
+]);
+
+// and those its Arabic shaper does, for the scripts it shapes
+const ARABIC_SCRIPTS = new Set(['arab', 'syrc']);
+const ARABIC_FEATURES = new Set([
+  'ccmp',
+  'locl',
+  'isol',
+  'fina',
+  'fin2',
+  'fin3',
+  'medi',
+  'med2',
+  'init',
+  'rlig',
+  'calt',
+  'liga',
+  'clig',
+  'mset',
+]);
+
+const ZWNJ = 0x200c;
+const ZWJ = 0x200d;
+
+// Mongolian variation selectors, the grapheme joiner and tags
+function isVariantMark(ch) {
+  return (
+    (0x180b <= ch && ch <= 0x180d) ||
+    ch === 0x180f ||
+    ch === 0x034f ||
+    (0xe0020 <= ch && ch <= 0xe007f)
+  );
+}
+
 export default class GSUBProcessor extends OTProcessor {
   // Reverse Chaining Contextual Single Substitution is applied right-to-left,
   // so substitutions never feed back into the lookahead context of an
@@ -13,6 +65,55 @@ export default class GSUBProcessor extends OTProcessor {
     }
 
     return lookup.lookupType === 8;
+  }
+
+  // HarfBuzz leaves to the font's rules the characters they may name on
+  // purpose: the ones that pick a variant, and the joiners. A non-joiner is
+  // passed over in a context alone, and a joiner in an input as well, but for
+  // the features that have the joiners to themselves. The Indic ones match
+  // within a syllable, which any other of these characters ends.
+  mayPassOver(glyph, isContext) {
+    let ch = glyph.codePoints[0];
+    if (isVariantMark(ch)) {
+      return false;
+    }
+
+    if (INDIC_FEATURES.has(this.currentFeature)) {
+      return isContext && ch === ZWJ && !glyph.substituted;
+    }
+
+    // These two match within a syllable as well, where text has syllables
+    if (
+      glyph.shaperInfo &&
+      (this.currentFeature === 'ccmp' || this.currentFeature === 'locl') &&
+      ch !== ZWNJ &&
+      ch !== ZWJ
+    ) {
+      return false;
+    }
+
+    if (!isContext && (ch === ZWNJ || (ch === ZWJ && this.isArabicFeature()))) {
+      return false;
+    }
+
+    return super.mayPassOver(glyph, isContext);
+  }
+
+  // Whether the current feature is one HarfBuzz's Arabic shaper applies
+  isArabicFeature() {
+    return (
+      ARABIC_SCRIPTS.has(this.scriptTag) &&
+      ARABIC_FEATURES.has(this.currentFeature)
+    );
+  }
+
+  // Where the glyphs of a ligature are, the current one left out
+  matchLigature(components) {
+    let positions = this.matchInput(
+      components,
+      (id, glyph) => id === glyph.id && this.currentFeature in glyph.features,
+    );
+    return positions && positions.slice(1);
   }
 
   applyLookup(lookupType, table) {
@@ -104,7 +205,7 @@ export default class GSUBProcessor extends OTProcessor {
         }
 
         for (let ligature of table.ligatureSets.get(index)) {
-          let matched = this.sequenceMatchIndices(1, ligature.components);
+          let matched = this.matchLigature(ligature.components);
           if (!matched) {
             continue;
           }
@@ -225,11 +326,18 @@ export default class GSUBProcessor extends OTProcessor {
         // reversed for Type 8 so lookahead always sees post-substitution
         // glyphs (per OpenType spec) and backtrack sees pre-substitution.
         if (
-          this.coverageSequenceMatches(
-            -table.backtrackGlyphCount,
+          this.matchContext(
+            -1,
+            [this.glyphIterator.index],
             table.backtrackCoverage,
+            this.inCoverage,
           ) &&
-          this.coverageSequenceMatches(1, table.lookaheadCoverage)
+          this.matchContext(
+            1,
+            [this.glyphIterator.index],
+            table.lookaheadCoverage,
+            this.inCoverage,
+          )
         ) {
           this.glyphIterator.cur.id = table.substitute.get(index);
           return true;

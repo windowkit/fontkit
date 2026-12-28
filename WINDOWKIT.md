@@ -21,11 +21,13 @@ dependent names its URL:
 | A CFF font whose top DICT has `FDSelect` before `CharStrings` is read (#9, `src/cff/CFFTop.js`, [sidorares/ntk#648](https://github.com/sidorares/ntk/issues/648)) | Not offered yet |
 | GSUB type 8 (reverse chaining) is read and applied, and chaining backtracks match in the spec's order | On master, not released: [foliojs/fontkit#370](https://github.com/foliojs/fontkit/pull/370), [#372](https://github.com/foliojs/fontkit/pull/372) |
 | Lookup mark filtering sets are honoured, and a lookup goes on after the glyphs it matched or inserted | On master, not released: [foliojs/fontkit#373](https://github.com/foliojs/fontkit/pull/373), [#398](https://github.com/foliojs/fontkit/pull/398) |
+| A glyph that several characters share has the characters it was asked for with (`src/TTFFont.js`) | On master, not released: [foliojs/fontkit#395](https://github.com/foliojs/fontkit/pull/395) |
 | Mark attachments are resolved after mark advances are zeroed | On master, not released: [foliojs/fontkit#407](https://github.com/foliojs/fontkit/pull/407) |
 | Composite layers of COLR fonts draw, and outline and colour glyphs are cached apart (`src/TTFFont.js`, `src/WOFF2Font.js`) | On master, not released: [foliojs/fontkit#470](https://github.com/foliojs/fontkit/pull/470), [#483](https://github.com/foliojs/fontkit/pull/483) |
 | A context's sequence indices follow the glyphs that nested lookups insert and delete, as in HarfBuzz; a record for a glyph that is gone threw (`src/opentype/OTProcessor.js`) | Not offered yet |
 | Reverse chaining substitutions behind extension lookups run from the end of the run (`src/opentype/GSUBProcessor.js`) | Not offered yet |
 | A cursive join without the right-to-left flag moves the later glyph (`src/opentype/GPOSProcessor.js`) | Not offered yet |
+| Default ignorables, such as zero-width joiners and soft hyphens, are passed over in the input and the context of a rule that does not name them, and a Mongolian variation selector has its letter's features, as in HarfBuzz (`src/opentype/OTProcessor.js`, `src/opentype/GSUBProcessor.js`, `src/opentype/shapers/ArabicShaper.js`) | Not offered yet |
 
 When upstream releases a version with everything in this table, the fork
 has done its job: point the dependent back at `fontkit` on npm.

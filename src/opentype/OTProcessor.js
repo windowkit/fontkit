@@ -1,7 +1,10 @@
 import GlyphIterator from './GlyphIterator';
 import * as Script from '../layout/Script';
+import { isDefaultIgnorable } from '../layout/ignorables';
 
 const DEFAULT_SCRIPTS = ['DFLT', 'dflt', 'latn'];
+
+const isGlyph = (id, glyph) => id === glyph.id;
 
 export default class OTProcessor {
   constructor(font, table) {
@@ -231,19 +234,12 @@ export default class OTProcessor {
     return false;
   }
 
-  applyLookupList(lookupRecords, inputLength) {
+  // `positions` says where each glyph of the matched input sequence is. A
+  // record names a glyph by its place in that sequence, and a lookup that
+  // inserts or deletes glyphs moves the places after it, as in HarfBuzz.
+  applyLookupList(lookupRecords, positions) {
     let options = this.glyphIterator.options;
     let markFilteringSet = this.glyphIterator.markFilteringSet;
-    let glyphIndex = this.glyphIterator.index;
-
-    // Where each glyph of the matched input sequence is. A record names a
-    // glyph by its place in that sequence, and a lookup that inserts or
-    // deletes glyphs moves the places after it, as in HarfBuzz.
-    let positions = [glyphIndex];
-    for (let i = 1; i < inputLength; i++) {
-      positions.push(this.glyphIterator.peekIndex(1));
-      this.glyphIterator.index = positions[i];
-    }
 
     // Index just past the matched input sequence
     let end = positions[positions.length - 1] + 1;
@@ -361,47 +357,69 @@ export default class OTProcessor {
     return -1;
   }
 
-  match(sequenceIndex, sequence, fn, matched) {
-    let pos = this.glyphIterator.index;
-    let glyph = this.glyphIterator.increment(sequenceIndex);
-    let idx = 0;
+  /**
+   * Matches items `from` on of a rule's input sequence against the glyphs
+   * after the current one, which is its first. Answers where each glyph of
+   * the input is, or null.
+   */
+  matchInput(sequence, fn, from = 0) {
+    let positions = [this.glyphIterator.index];
+    return this.matchSequence(1, sequence, fn, from, false, positions)
+      ? positions
+      : null;
+  }
 
-    while (idx < sequence.length && glyph && fn(sequence[idx], glyph)) {
-      if (matched) {
-        matched.push(this.glyphIterator.index);
-      }
-
-      idx++;
-      glyph = this.glyphIterator.next();
+  /**
+   * Matches the backtrack (`direction` -1) or the lookahead (1) of a rule,
+   * which are both in order of distance from the input, `positions`.
+   */
+  matchContext(direction, positions, sequence, fn) {
+    let index = this.glyphIterator.index;
+    if (direction > 0) {
+      this.glyphIterator.index = positions[positions.length - 1];
     }
 
-    this.glyphIterator.index = pos;
-    if (idx < sequence.length) {
-      return false;
-    }
-
-    return matched || true;
+    let matches = this.matchSequence(direction, sequence, fn, 0, true);
+    this.glyphIterator.index = index;
+    return matches;
   }
 
-  sequenceMatches(sequenceIndex, sequence) {
-    return this.match(sequenceIndex, sequence, (component, glyph) => component === glyph.id);
-  }
-
-  sequenceMatchIndices(sequenceIndex, sequence) {
-    return this.match(sequenceIndex, sequence, (component, glyph) => {
-      // If the current feature doesn't apply to this glyph,
-      if (!(this.currentFeature in glyph.features)) {
-        return false;
+  // A default ignorable that is not what the rule asks for is passed over, as
+  // in HarfBuzz: letters take the forms and the ligatures they have without a
+  // zero-width joiner or a soft hyphen between them.
+  matchSequence(direction, sequence, fn, from, isContext, positions) {
+    let index = this.glyphIterator.index;
+    let i = from;
+    while (i < sequence.length) {
+      let glyph = this.glyphIterator.move(direction);
+      if (!glyph) {
+        break;
       }
 
-      return component === glyph.id;
-    }, []);
+      if (fn(sequence[i], glyph)) {
+        i++;
+        if (positions) {
+          positions.push(this.glyphIterator.index);
+        }
+      } else if (!this.mayPassOver(glyph, isContext)) {
+        break;
+      }
+    }
+
+    this.glyphIterator.index = index;
+    return i >= sequence.length;
   }
 
-  coverageSequenceMatches(sequenceIndex, sequence) {
-    return this.match(sequenceIndex, sequence, (coverage, glyph) =>
-      this.coverageIndex(coverage, glyph.id) >= 0
-    );
+  // Whether a rule may pass over a glyph in its input or its context
+  mayPassOver(glyph, isContext) {
+    return !glyph.substituted && isDefaultIgnorable(glyph.codePoints[0]);
+  }
+
+  // Predicates for the items of a rule
+  inCoverage = (coverage, glyph) => this.coverageIndex(coverage, glyph.id) >= 0;
+
+  inClass(classDef) {
+    return (classID, glyph) => classID === this.getClassID(glyph.id, classDef);
   }
 
   getClassID(glyph, classDef) {
@@ -427,14 +445,8 @@ export default class OTProcessor {
     return 0;
   }
 
-  classSequenceMatches(sequenceIndex, sequence, classDef) {
-    return this.match(sequenceIndex, sequence, (classID, glyph) =>
-      classID === this.getClassID(glyph.id, classDef)
-    );
-  }
-
   applyContext(table) {
-    let index, set;
+    let index, set, positions;
     switch (table.version) {
       case 1:
         index = this.coverageIndex(table.coverage);
@@ -444,8 +456,8 @@ export default class OTProcessor {
 
         set = table.ruleSets[index];
         for (let rule of set) {
-          if (this.sequenceMatches(1, rule.input)) {
-            return this.applyLookupList(rule.lookupRecords, rule.glyphCount);
+          if ((positions = this.matchInput(rule.input, isGlyph))) {
+            return this.applyLookupList(rule.lookupRecords, positions);
           }
         }
 
@@ -462,17 +474,21 @@ export default class OTProcessor {
         }
 
         set = table.classSet[index];
+        let inClass = this.inClass(table.classDef);
         for (let rule of set) {
-          if (this.classSequenceMatches(1, rule.classes, table.classDef)) {
-            return this.applyLookupList(rule.lookupRecords, rule.glyphCount);
+          if ((positions = this.matchInput(rule.classes, inClass))) {
+            return this.applyLookupList(rule.lookupRecords, positions);
           }
         }
 
         break;
 
       case 3:
-        if (this.coverageSequenceMatches(0, table.coverages)) {
-          return this.applyLookupList(table.lookupRecords, table.glyphCount);
+        if (
+          this.inCoverage(table.coverages[0], this.glyphIterator.cur) &&
+          (positions = this.matchInput(table.coverages, this.inCoverage, 1))
+        ) {
+          return this.applyLookupList(table.lookupRecords, positions);
         }
 
         break;
@@ -482,7 +498,7 @@ export default class OTProcessor {
   }
 
   applyChainingContext(table) {
-    let index;
+    let index, positions;
     switch (table.version) {
       case 1:
         index = this.coverageIndex(table.coverage);
@@ -492,11 +508,12 @@ export default class OTProcessor {
 
         let set = table.chainRuleSets[index];
         for (let rule of set) {
-          // Backtrack is stored in reverse order per OpenType spec
-          if (this.sequenceMatches(-rule.backtrack.length, [...rule.backtrack].reverse())
-            && this.sequenceMatches(1, rule.input)
-            && this.sequenceMatches(1 + rule.input.length, rule.lookahead)) {
-            return this.applyLookupList(rule.lookupRecords, rule.inputGlyphCount);
+          if (
+            (positions = this.matchInput(rule.input, isGlyph)) &&
+            this.matchContext(-1, positions, rule.backtrack, isGlyph) &&
+            this.matchContext(1, positions, rule.lookahead, isGlyph)
+          ) {
+            return this.applyLookupList(rule.lookupRecords, positions);
           }
         }
 
@@ -513,21 +530,43 @@ export default class OTProcessor {
           return false;
         }
 
+        let inInput = this.inClass(table.inputClassDef);
+        let inBacktrack = this.inClass(table.backtrackClassDef);
+        let inLookahead = this.inClass(table.lookaheadClassDef);
         for (let rule of rules) {
-          if (this.classSequenceMatches(-rule.backtrack.length, [...rule.backtrack].reverse(), table.backtrackClassDef) &&
-            this.classSequenceMatches(1, rule.input, table.inputClassDef) &&
-            this.classSequenceMatches(1 + rule.input.length, rule.lookahead, table.lookaheadClassDef)) {
-            return this.applyLookupList(rule.lookupRecords, rule.inputGlyphCount);
+          if (
+            (positions = this.matchInput(rule.input, inInput)) &&
+            this.matchContext(-1, positions, rule.backtrack, inBacktrack) &&
+            this.matchContext(1, positions, rule.lookahead, inLookahead)
+          ) {
+            return this.applyLookupList(rule.lookupRecords, positions);
           }
         }
 
         break;
 
       case 3:
-        if (this.coverageSequenceMatches(-table.backtrackGlyphCount, [...table.backtrackCoverage].reverse()) &&
-          this.coverageSequenceMatches(0, table.inputCoverage) &&
-          this.coverageSequenceMatches(table.inputGlyphCount, table.lookaheadCoverage)) {
-          return this.applyLookupList(table.lookupRecords, table.inputGlyphCount);
+        if (
+          this.inCoverage(table.inputCoverage[0], this.glyphIterator.cur) &&
+          (positions = this.matchInput(
+            table.inputCoverage,
+            this.inCoverage,
+            1,
+          )) &&
+          this.matchContext(
+            -1,
+            positions,
+            table.backtrackCoverage,
+            this.inCoverage,
+          ) &&
+          this.matchContext(
+            1,
+            positions,
+            table.lookaheadCoverage,
+            this.inCoverage,
+          )
+        ) {
+          return this.applyLookupList(table.lookupRecords, positions);
         }
 
         break;
