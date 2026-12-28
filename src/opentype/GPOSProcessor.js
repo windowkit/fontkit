@@ -1,8 +1,8 @@
 import OTProcessor from './OTProcessor';
 
 export default class GPOSProcessor extends OTProcessor {
-  applyPositionValue(sequenceIndex, value) {
-    let position = this.positions[this.glyphIterator.peekIndex(sequenceIndex)];
+  applyPositionValue(index, value) {
+    let position = this.positions[index];
     if (value.xAdvance != null) {
       position.xAdvance += value.xAdvance;
     }
@@ -59,6 +59,21 @@ export default class GPOSProcessor extends OTProcessor {
     // TODO: device tables
   }
 
+  // The index of the glyph that the current one makes a pair with: the next
+  // that is not a default ignorable, which HarfBuzz passes over here even
+  // where the font names it
+  nextOfPair() {
+    let index = this.glyphIterator.index;
+    let glyph;
+    do {
+      glyph = this.glyphIterator.next();
+    } while (glyph && this.mayPassOver(glyph, false));
+
+    let next = this.glyphIterator.index;
+    this.glyphIterator.index = index;
+    return next;
+  }
+
   applyLookup(lookupType, table) {
     switch (lookupType) {
       case 1: {
@@ -70,11 +85,14 @@ export default class GPOSProcessor extends OTProcessor {
 
         switch (table.version) {
           case 1:
-            this.applyPositionValue(0, table.value);
+            this.applyPositionValue(this.glyphIterator.index, table.value);
             break;
 
           case 2:
-            this.applyPositionValue(0, table.values.get(index));
+            this.applyPositionValue(
+              this.glyphIterator.index,
+              table.values.get(index),
+            );
             break;
         }
 
@@ -83,13 +101,15 @@ export default class GPOSProcessor extends OTProcessor {
 
       case 2: {
         // Pair Adjustment Positioning
-        let nextGlyph = this.glyphIterator.peek();
-        if (!nextGlyph) {
+        let index = this.coverageIndex(table.coverage);
+        if (index === -1) {
           return false;
         }
 
-        let index = this.coverageIndex(table.coverage);
-        if (index === -1) {
+        let first = this.glyphIterator.index;
+        let second = this.nextOfPair();
+        let nextGlyph = this.glyphs[second];
+        if (!nextGlyph) {
           return false;
         }
 
@@ -99,8 +119,8 @@ export default class GPOSProcessor extends OTProcessor {
 
             for (let pair of set) {
               if (pair.secondGlyph === nextGlyph.id) {
-                this.applyPositionValue(0, pair.value1);
-                this.applyPositionValue(1, pair.value2);
+                this.applyPositionValue(first, pair.value1);
+                this.applyPositionValue(second, pair.value2);
                 return true;
               }
             }
@@ -118,8 +138,8 @@ export default class GPOSProcessor extends OTProcessor {
             }
 
             var pair = table.classRecords.get(class1).get(class2);
-            this.applyPositionValue(0, pair.value1);
-            this.applyPositionValue(1, pair.value2);
+            this.applyPositionValue(first, pair.value1);
+            this.applyPositionValue(second, pair.value2);
             return true;
         }
       }

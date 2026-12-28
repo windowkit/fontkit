@@ -222,4 +222,66 @@ describe('lookups in synthetic fonts', function () {
       }
     });
   });
+
+  describe('default ignorables between the letters of a pair', function () {
+    // c after b is 50 nearer
+    const pairs = {
+      'pairs of glyphs': {
+        GPOS: layoutTable('kern', [
+          lookup(2, [
+            ...u16(1, 12, 4, 0, 1, 18),
+            ...coverage(2),
+            ...u16(1, 3, -50),
+          ]),
+        ]),
+      },
+      'pairs of classes': {
+        GPOS: layoutTable('kern', [
+          lookup(2, [
+            ...u16(2, 24, 4, 0, 30, 38, 2, 2, 0, 0, 0, -50),
+            ...coverage(2),
+            ...u16(1, 2, 1, 1),
+            ...u16(1, 3, 1, 1),
+          ]),
+        ]),
+      },
+      'a kern table': {
+        kern: u16(0, 1, 0, 20, 1, 1, 6, 0, 0, 2, 3, -50),
+      },
+    };
+
+    for (let [name, tables] of Object.entries(pairs)) {
+      it(`kerns across them with ${name}`, function () {
+        let font = makeFont(tables);
+        let kerning = (text) =>
+          font.layout(text).positions.reduce((sum, p) => sum + p.xAdvance, 0) -
+          600 * text.replace(/[^a-z]/g, '').length;
+        assert.equal(kerning('abcd'), -50);
+        for (let between of ['\u00ad', '\u200d\u200d', '\u200c', '\u180b']) {
+          let text = `ab${between}cd`;
+          assert.equal(kerning(text), -50, escape(text));
+        }
+        assert.equal(kerning('b\u00adbc\u00adc'), -50);
+        assert.equal(kerning('b\u00ad'), 0);
+      });
+    }
+
+    it('moves the second glyph of a pair and not what is between', function () {
+      let font = makeFont({
+        GPOS: layoutTable('kern', [
+          lookup(2, [
+            ...u16(1, 12, 4, 1, 1, 18),
+            ...coverage(2),
+            ...u16(1, 3, -50, 7),
+          ]),
+        ]),
+      });
+      let { positions } = font.layout('b\u00adc');
+      assert.deepEqual(
+        positions.map((p) => p.xOffset),
+        [0, 0, 7],
+      );
+      assert.equal(positions[0].xAdvance, 550);
+    });
+  });
 });

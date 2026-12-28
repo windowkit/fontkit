@@ -1,4 +1,5 @@
 import { binarySearch } from '../utils';
+import { isDefaultIgnorable } from './ignorables';
 
 export default class KernProcessor {
   constructor(font) {
@@ -6,10 +7,20 @@ export default class KernProcessor {
   }
 
   process(glyphs, positions) {
-    for (let glyphIndex = 0; glyphIndex < glyphs.length - 1; glyphIndex++) {
-      let left = glyphs[glyphIndex].id;
-      let right = glyphs[glyphIndex + 1].id;
-      positions[glyphIndex].xAdvance += this.getKerning(left, right);
+    // A default ignorable is in no pair, and the glyphs either side of it are
+    // one, like in HarfBuzz
+    let left = -1;
+    for (let right = 0; right < glyphs.length; right++) {
+      let glyph = glyphs[right];
+      if (!glyph.substituted && isDefaultIgnorable(glyph.codePoints[0])) {
+        continue;
+      }
+
+      if (left >= 0) {
+        positions[left].xAdvance += this.getKerning(glyphs[left].id, glyph.id);
+      }
+
+      left = right;
     }
   }
 
