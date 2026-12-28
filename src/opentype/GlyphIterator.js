@@ -1,6 +1,13 @@
+import WalkCache from './WalkCache';
+
+// How many glyphs a walk has to pass over before it is worth remembering
+const LONG_WALK = 32;
+
 export default class GlyphIterator {
   constructor(glyphs, options) {
     this.glyphs = glyphs;
+    // made at the first long walk, so most text never has one
+    this.walks = null;
     this.reset(options);
   }
 
@@ -10,6 +17,29 @@ export default class GlyphIterator {
     this.markAttachmentType = options.markAttachmentType || 0;
     this.markFilteringSet = markFilteringSet;
     this.index = index;
+
+    // read once here: shouldIgnore is asked of every glyph a walk passes, and
+    // a program in a font walks past thousands of them at each step
+    let flags = this.flags;
+    this.useMarkFilteringSet = !!flags.useMarkFilteringSet;
+    this.ignoreMarks = !!flags.ignoreMarks;
+    this.ignoreBaseGlyphs = !!flags.ignoreBaseGlyphs;
+    this.ignoreLigatures = !!flags.ignoreLigatures;
+
+    // Everything shouldIgnore reads but the glyph. Walks are remembered by it
+    this.filter =
+      ((markFilteringSet?.number ?? 0) << 12) |
+      (this.markAttachmentType << 4) |
+      (this.useMarkFilteringSet ? 1 : 0) |
+      (this.ignoreMarks ? 2 : 0) |
+      (this.ignoreBaseGlyphs ? 4 : 0) |
+      (this.ignoreLigatures ? 8 : 0);
+  }
+
+  // Called when a glyph is substituted, inserted or deleted: where a walk
+  // comes to may have changed
+  changed() {
+    this.walks?.clear();
   }
 
   get cur() {
@@ -20,26 +50,46 @@ export default class GlyphIterator {
     // useMarkFilteringSet (lookup flag 0x10) overrides ignoreMarks and
     // markAttachmentType for marks: a mark is considered only if it is in
     // the filtering set, otherwise it is skipped.
-    if (this.flags.useMarkFilteringSet && glyph.isMark) {
+    if (this.useMarkFilteringSet && glyph.isMark) {
       return !this.markFilteringSet?.has(glyph.id);
     }
-    return (this.flags.ignoreMarks && glyph.isMark) ||
-           (this.flags.ignoreBaseGlyphs && glyph.isBase) ||
-           (this.flags.ignoreLigatures && glyph.isLigature) ||
-           (this.markAttachmentType && glyph.isMark && glyph.markAttachmentType !== this.markAttachmentType);
+    return (
+      (this.ignoreMarks && glyph.isMark) ||
+      (this.ignoreBaseGlyphs && glyph.isBase) ||
+      (this.ignoreLigatures && glyph.isLigature) ||
+      (this.markAttachmentType &&
+        glyph.isMark &&
+        glyph.markAttachmentType !== this.markAttachmentType)
+    );
   }
 
   move(dir) {
-    this.index += dir;
-    while (0 <= this.index && this.index < this.glyphs.length && this.shouldIgnore(this.glyphs[this.index])) {
-      this.index += dir;
-    }
+    let from = this.index;
+    let index =
+      this.walks === null ? undefined : this.walks.get(from, dir, this.filter);
+    if (index === undefined) {
+      let glyphs = this.glyphs;
+      index = from + dir;
+      while (
+        0 <= index &&
+        index < glyphs.length &&
+        this.shouldIgnore(glyphs[index])
+      ) {
+        index += dir;
+      }
 
-    if (0 > this.index || this.index >= this.glyphs.length) {
+      if ((index - from) * dir > LONG_WALK) {
+        this.walks ??= new WalkCache();
+        this.walks.set(from, dir, this.filter, index);
+      }
+    }
+    this.index = index;
+
+    if (0 > index || index >= this.glyphs.length) {
       return null;
     }
 
-    return this.glyphs[this.index];
+    return this.glyphs[index];
   }
 
   next() {

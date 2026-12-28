@@ -6,6 +6,23 @@ const DEFAULT_SCRIPTS = ['DFLT', 'dflt', 'latn'];
 
 const isGlyph = (id, glyph) => id === glyph.id;
 
+// The range that holds a glyph, of ranges sorted by their first glyph
+function findRange(ranges, glyph) {
+  let low = 0;
+  let high = ranges.length - 1;
+  while (low <= high) {
+    let mid = (low + high) >> 1;
+    let range = ranges[mid];
+    if (glyph < range.start) {
+      high = mid - 1;
+    } else if (glyph > range.end) {
+      low = mid + 1;
+    } else {
+      return range;
+    }
+  }
+}
+
 export default class OTProcessor {
   constructor(font, table) {
     this.font = font;
@@ -323,6 +340,8 @@ export default class OTProcessor {
     let set = cache.get(coverage);
     if (!set) {
       set = new Set();
+      // told apart by it where walks are remembered (GlyphIterator)
+      set.number = cache.size + 1;
       if (coverage.glyphs) {
         for (let id of coverage.glyphs) set.add(id);
       } else if (coverage.rangeRecords) {
@@ -340,18 +359,35 @@ export default class OTProcessor {
       glyph = this.glyphIterator.cur.id;
     }
 
+    // both forms are sorted by glyph, as the spec requires of them
     switch (coverage.version) {
-      case 1:
-        return coverage.glyphs.indexOf(glyph);
-
-      case 2:
-        for (let range of coverage.rangeRecords) {
-          if (range.start <= glyph && glyph <= range.end) {
-            return range.startCoverageIndex + glyph - range.start;
+      case 1: {
+        let glyphs = coverage.glyphs;
+        let low = 0;
+        let high = glyphs.length - 1;
+        while (low <= high) {
+          let mid = (low + high) >> 1;
+          let found = glyphs[mid];
+          if (glyph < found) {
+            high = mid - 1;
+          } else if (glyph > found) {
+            low = mid + 1;
+          } else {
+            return mid;
           }
         }
 
         break;
+      }
+
+      case 2: {
+        let range = findRange(coverage.rangeRecords, glyph);
+        if (range) {
+          return range.startCoverageIndex + glyph - range.start;
+        }
+
+        break;
+      }
     }
 
     return -1;
@@ -432,14 +468,14 @@ export default class OTProcessor {
 
         break;
 
-      case 2:
-        for (let range of classDef.classRangeRecord) {
-          if (range.start <= glyph && glyph <= range.end) {
-            return range.class;
-          }
+      case 2: {
+        let range = findRange(classDef.classRangeRecord, glyph);
+        if (range) {
+          return range.class;
         }
 
         break;
+      }
     }
 
     return 0;

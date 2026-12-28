@@ -163,6 +163,7 @@ export default class GSUBProcessor extends OTProcessor {
             break;
         }
 
+        this.glyphIterator.changed();
         return true;
       }
 
@@ -170,6 +171,7 @@ export default class GSUBProcessor extends OTProcessor {
         let index = this.coverageIndex(table.coverage);
         if (index !== -1) {
           let sequence = table.sequences.get(index);
+          this.glyphIterator.changed();
 
           if (sequence.length === 0) {
             // If the sequence length is zero, delete the glyph.
@@ -221,6 +223,7 @@ export default class GSUBProcessor extends OTProcessor {
             userIndex = 0;
           }
           this.glyphIterator.cur.id = alternates[userIndex];
+          this.glyphIterator.changed();
           return true;
         }
 
@@ -328,6 +331,7 @@ export default class GSUBProcessor extends OTProcessor {
           }
 
           this.glyphs[this.glyphIterator.index] = ligatureGlyph;
+          this.glyphIterator.changed();
           return true;
         }
 
@@ -369,6 +373,7 @@ export default class GSUBProcessor extends OTProcessor {
           )
         ) {
           this.glyphIterator.cur.id = table.substitute.get(index);
+          this.glyphIterator.changed();
           return true;
         }
 

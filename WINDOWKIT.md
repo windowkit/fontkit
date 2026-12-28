@@ -29,6 +29,7 @@ dependent names its URL:
 | A cursive join without the right-to-left flag moves the later glyph (`src/opentype/GPOSProcessor.js`) | Not offered yet |
 | Default ignorables, such as zero-width joiners and soft hyphens, are passed over in the input and the context of a rule that does not name them and between the letters of a kerning pair, and a Mongolian variation selector has its letter's features, as in HarfBuzz (`src/opentype/OTProcessor.js`, `src/opentype/GSUBProcessor.js`, `src/opentype/GPOSProcessor.js`, `src/layout/KernProcessor.js`, `src/opentype/shapers/ArabicShaper.js`) | Not offered yet |
 | A deleted glyph's characters stay in the run, on a neighbour, as HarfBuzz's clusters do (`src/opentype/GSUBProcessor.js`) | Not offered yet |
+| Walks over glyphs a lookup ignores are remembered until a substitution changes the glyphs, the lookup's flags are read once a walk rather than once a glyph, and coverage and class tables are searched as the sorted tables they are. Shaping a font that runs programs is some four times quicker (`src/opentype/GlyphIterator.js`, `src/opentype/WalkCache.js`, `src/opentype/OTProcessor.js`) | Not offered yet |
 
 When upstream releases a version with everything in this table, the fork
 has done its job: point the dependent back at `fontkit` on npm.
