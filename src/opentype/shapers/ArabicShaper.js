@@ -181,6 +181,14 @@ export default class ArabicShaper extends DefaultShaper {
       prev = i;
     }
 
+    // A Mongolian variation selector goes with its letter, as in HarfBuzz: a
+    // font picks the variant with a ligature of the two in the letter's form
+    for (let i = 1; i < glyphs.length; i++) {
+      if (isMongolianVariationSelector(glyphs[i].codePoints[0])) {
+        actions[i] = actions[i - 1];
+      }
+    }
+
     // Apply the chosen features to their respective glyphs
     for (let index = 0; index < glyphs.length; index++) {
       let feature;
@@ -190,6 +198,10 @@ export default class ArabicShaper extends DefaultShaper {
       }
     }
   }
+}
+
+function isMongolianVariationSelector(codePoint) {
+  return (0x180b <= codePoint && codePoint <= 0x180d) || codePoint === 0x180f;
 }
 
 function getShapingClass(codePoint) {

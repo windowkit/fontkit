@@ -160,6 +160,44 @@ describe('shaping', function () {
         '342+1298|3+532|206+1008|64+582|946+582|957+1255|64+582|75+582|64+582|493+1438|3+532|62+1008|31+1145|396+1993',
     );
 
+    // hb-shape's glyphs and advances
+    for (let [name, text, output] of [
+      [
+        'joiners in the context of a form',
+        '\u1828\u200d\u200d\u1828\u200d\u200d\u1828',
+        '16+1008|3+0|3+0|946+582|3+0|3+0|56+874',
+      ],
+      ['a joiner in a ligature', '\u182a\u200d\u1820', '350+2396|3+0'],
+      ['a soft hyphen in a ligature', '\u182a\u00ad\u1820', '350+2396|3+0'],
+      [
+        'a non-joiner between letters',
+        '\u182a\u200c\u1820',
+        '67+1393|3+0|89+1903',
+      ],
+      ['a variation selector', '\u1828\u180c\u1820', '347+926|4+874'],
+    ]) {
+      test(
+        `should shape Mongolian with ${name}`,
+        'NotoSans/NotoSansMongolian-Regular.ttf',
+        text,
+        output,
+      );
+    }
+
+    test(
+      'should ligate Arabic letters across a soft hyphen',
+      'amiri/amiri-regular.ttf',
+      '\u0644\u00ad\u0627',
+      '3009+698|3+0|3004+619',
+    );
+
+    test(
+      'should keep Arabic letters apart around a zero-width joiner',
+      'amiri/amiri-regular.ttf',
+      '\u0644\u200d\u0627',
+      '2020+470|3+0|2322+360',
+    );
+
     test(
       'should shape Syriac text',
       'NotoSans/NotoSansSyriacEstrangela-Regular.ttf',
