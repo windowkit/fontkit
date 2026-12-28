@@ -144,6 +144,47 @@ describe('lookups in synthetic fonts', function () {
     );
   });
 
+  // a sequence of no glyphs deletes, and of two makes both
+  const multiple = (glyph, ...sequence) => [
+    ...u16(1, 8, 1, 14),
+    ...coverage(glyph),
+    ...u16(sequence.length, ...sequence),
+  ];
+  const characters = (run) =>
+    run.glyphs.map((g) => [g.id, String.fromCodePoint(...g.codePoints)]);
+
+  it('keeps the characters of a deleted glyph on the one before it', function () {
+    let font = makeFont({
+      GSUB: layoutTable('calt', [lookup(2, multiple(2))]),
+    });
+    assert.deepEqual(characters(font.layout('abc')), [
+      [1, 'ab'],
+      [3, 'c'],
+    ]);
+  });
+
+  it('gives a deleted first glyph’s characters to the one after it', function () {
+    let font = makeFont({
+      GSUB: layoutTable('calt', [lookup(2, multiple(1))]),
+    });
+    assert.deepEqual(characters(font.layout('ab')), [[2, 'ab']]);
+  });
+
+  it('keeps them in what replaced the glyph, where that goes on', function () {
+    // a becomes d e, then d is deleted
+    let font = makeFont({
+      GSUB: layoutTable('calt', [
+        lookup(5, [...u16(3, 1, 2, 16, 0, 1, 0, 2), ...coverage(1)]),
+        lookup(2, multiple(1, 4, 5)),
+        lookup(2, multiple(4)),
+      ]),
+    });
+    assert.deepEqual(characters(font.layout('ba')), [
+      [2, 'b'],
+      [5, 'a'],
+    ]);
+  });
+
   describe('default ignorables in the context of a rule', function () {
     // the last lookup, called by each rule: b becomes d
     const toD = lookup(1, [...u16(2, 8, 1, 4), ...coverage(2)]);
