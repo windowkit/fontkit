@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Shape a font that keeps the state of a program in glyphs its lookups ignore several times faster: remember where walks over ignored glyphs came to, and search coverage and class tables as sorted, like HarfBuzz.
 - Keep the characters of a glyph that a multiple substitution deletes on a neighbouring glyph, like HarfBuzz keeps its cluster, so glyphs still map back to all of the text.
 - Kern two letters with a default ignorable character between them, such as a soft hyphen or a zero-width joiner, like HarfBuzz.
 - Pass over default ignorable characters, such as zero-width joiners and soft hyphens, in the input and the context of a substitution or positioning rule that does not name them, like HarfBuzz.
