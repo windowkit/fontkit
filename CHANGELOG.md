@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Keep the characters of a glyph that a multiple substitution deletes on a neighbouring glyph, like HarfBuzz keeps its cluster, so glyphs still map back to all of the text.
 - Keep the places of a context's input sequence as the lookups it calls insert and delete glyphs, like HarfBuzz, so a record for a glyph that is gone is skipped instead of throwing.
 - Apply reverse chaining substitutions that are reached through extension lookups from the end of the run.
 - Move the later glyph of a cursive join in a lookup without the right-to-left flag, which had moved the earlier one.

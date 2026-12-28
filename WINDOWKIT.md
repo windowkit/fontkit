@@ -19,6 +19,7 @@ dependent names its URL:
 | A context's sequence indices follow the glyphs that nested lookups insert and delete, as in HarfBuzz; a record for a glyph that is gone threw (`src/opentype/OTProcessor.js`) | Not offered yet |
 | Reverse chaining substitutions behind extension lookups run from the end of the run (`src/opentype/GSUBProcessor.js`) | Not offered yet |
 | A cursive join without the right-to-left flag moves the later glyph (`src/opentype/GPOSProcessor.js`) | Not offered yet |
+| A deleted glyph's characters stay in the run, on a neighbour, as HarfBuzz's clusters do (`src/opentype/GSUBProcessor.js`) | Not offered yet |
 | Composite layers of COLR fonts draw, and outline and colour glyphs are cached apart (`src/TTFFont.js`, `src/WOFF2Font.js`) | On master, not released: [foliojs/fontkit#470](https://github.com/foliojs/fontkit/pull/470), [#483](https://github.com/foliojs/fontkit/pull/483) |
 | The browser build in one file as well, `dist/browser-module.mjs`, for a dependent that carries the build itself rather than installing it. ntk does (`rolldown.config.ts`) | Fork only |
 
