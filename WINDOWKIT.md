@@ -27,7 +27,7 @@ dependent names its URL:
 | A context's sequence indices follow the glyphs that nested lookups insert and delete, as in HarfBuzz; a record for a glyph that is gone threw (`src/opentype/OTProcessor.js`) | Not offered yet |
 | Reverse chaining substitutions behind extension lookups run from the end of the run (`src/opentype/GSUBProcessor.js`) | Not offered yet |
 | A cursive join without the right-to-left flag moves the later glyph (`src/opentype/GPOSProcessor.js`) | Not offered yet |
-| Default ignorables, such as zero-width joiners and soft hyphens, are passed over in the input and the context of a rule that does not name them, and a Mongolian variation selector has its letter's features, as in HarfBuzz (`src/opentype/OTProcessor.js`, `src/opentype/GSUBProcessor.js`, `src/opentype/shapers/ArabicShaper.js`) | Not offered yet |
+| Default ignorables, such as zero-width joiners and soft hyphens, are passed over in the input and the context of a rule that does not name them and between the letters of a kerning pair, and a Mongolian variation selector has its letter's features, as in HarfBuzz (`src/opentype/OTProcessor.js`, `src/opentype/GSUBProcessor.js`, `src/opentype/GPOSProcessor.js`, `src/layout/KernProcessor.js`, `src/opentype/shapers/ArabicShaper.js`) | Not offered yet |
 
 When upstream releases a version with everything in this table, the fork
 has done its job: point the dependent back at `fontkit` on npm.
