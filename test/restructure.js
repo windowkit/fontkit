@@ -54,7 +54,7 @@ describe('decoded structs', function () {
   it('should re-export everything restructure exports', function () {
     assert.deepEqual(
       Object.keys(local)
-        .filter((k) => k !== 'DecodedStruct')
+        .filter((k) => k !== 'DecodedStruct' && k !== 'shared')
         .sort(),
       Object.keys(restructure).sort(),
     );
