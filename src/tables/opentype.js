@@ -1,4 +1,5 @@
 import * as r from '../restructure';
+import { shared } from '../restructure';
 
 //########################
 // Scripts and Languages #
@@ -87,16 +88,18 @@ let RangeRecord = new r.Struct({
   startCoverageIndex: r.uint16,
 });
 
-export let Coverage = new r.VersionedStruct(r.uint16, {
-  1: {
-    glyphCount: r.uint16,
-    glyphs: new r.Array(r.uint16, 'glyphCount'),
-  },
-  2: {
-    rangeCount: r.uint16,
-    rangeRecords: new r.Array(RangeRecord, 'rangeCount'),
-  },
-});
+export let Coverage = shared(
+  new r.VersionedStruct(r.uint16, {
+    1: {
+      glyphCount: r.uint16,
+      glyphs: new r.Array(r.uint16, 'glyphCount'),
+    },
+    2: {
+      rangeCount: r.uint16,
+      rangeRecords: new r.Array(RangeRecord, 'rangeCount'),
+    },
+  }),
+);
 
 //#########################
 // Class Definition Table #
@@ -108,19 +111,21 @@ let ClassRangeRecord = new r.Struct({
   class: r.uint16,
 });
 
-export let ClassDef = new r.VersionedStruct(r.uint16, {
-  1: {
-    // Class array
-    startGlyph: r.uint16,
-    glyphCount: r.uint16,
-    classValueArray: new r.Array(r.uint16, 'glyphCount'),
-  },
-  2: {
-    // Class ranges
-    classRangeCount: r.uint16,
-    classRangeRecord: new r.Array(ClassRangeRecord, 'classRangeCount'),
-  },
-});
+export let ClassDef = shared(
+  new r.VersionedStruct(r.uint16, {
+    1: {
+      // Class array
+      startGlyph: r.uint16,
+      glyphCount: r.uint16,
+      classValueArray: new r.Array(r.uint16, 'glyphCount'),
+    },
+    2: {
+      // Class ranges
+      classRangeCount: r.uint16,
+      classRangeRecord: new r.Array(ClassRangeRecord, 'classRangeCount'),
+    },
+  }),
+);
 
 //###############
 // Device Table #
@@ -148,7 +153,7 @@ let Rule = new r.Struct({
   lookupRecords: new r.Array(LookupRecord, 'lookupCount'),
 });
 
-let RuleSet = new r.Array(new r.Pointer(r.uint16, Rule), r.uint16);
+let RuleSet = shared(new r.Array(new r.Pointer(r.uint16, Rule), r.uint16));
 
 let ClassRule = new r.Struct({
   glyphCount: r.uint16,
@@ -157,7 +162,9 @@ let ClassRule = new r.Struct({
   lookupRecords: new r.Array(LookupRecord, 'lookupCount'),
 });
 
-let ClassSet = new r.Array(new r.Pointer(r.uint16, ClassRule), r.uint16);
+let ClassSet = shared(
+  new r.Array(new r.Pointer(r.uint16, ClassRule), r.uint16),
+);
 
 export let Context = new r.VersionedStruct(r.uint16, {
   1: {
@@ -196,7 +203,9 @@ let ChainRule = new r.Struct({
   lookupRecords: new r.Array(LookupRecord, 'lookupCount'),
 });
 
-let ChainRuleSet = new r.Array(new r.Pointer(r.uint16, ChainRule), r.uint16);
+let ChainRuleSet = shared(
+  new r.Array(new r.Pointer(r.uint16, ChainRule), r.uint16),
+);
 
 export let ChainingContext = new r.VersionedStruct(r.uint16, {
   1: {

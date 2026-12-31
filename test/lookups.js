@@ -84,6 +84,30 @@ function makeFont(tables) {
 }
 
 describe('lookups in synthetic fonts', function () {
+  // A font that computes in its rules names a few hundred rule sets thousands
+  // of times, and a copy of each for every naming took gigabytes
+  it('decodes a table named twice once', function () {
+    let font = makeFont({
+      GSUB: layoutTable('calt', [
+        lookup(6, [
+          // one class table for all three, and one set for classes 1 and 2
+          ...u16(2, 18, 26, 26, 26, 3, 0, 42, 42),
+          ...coverage(1, 2),
+          ...u16(2, 2, 1, 1, 1, 2, 2, 2),
+          ...u16(1, 4),
+          ...u16(0, 1, 0, 1, 0, 1),
+        ]),
+        lookup(1, [...u16(2, 10, 2, 3, 4), ...coverage(1, 2)]),
+      ]),
+    });
+    let [table] = font.GSUB.lookupList.get(0).subTables;
+    assert.equal(table.inputClassDef, table.backtrackClassDef);
+    assert.equal(table.inputClassDef, table.lookaheadClassDef);
+    assert.equal(table.chainClassSet[1], table.chainClassSet[2]);
+    let ids = font.layout('ab').glyphs.map((g) => g.id);
+    assert.deepEqual(ids, [3, 4]);
+  });
+
   it('skips a record for a glyph a nested lookup took away', function () {
     // a b c: a b becomes d, then the third glyph of the match is asked for
     let font = makeFont({
