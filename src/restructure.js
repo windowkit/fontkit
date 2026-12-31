@@ -89,3 +89,28 @@ export class VersionedStruct extends r.VersionedStruct {
     return new DecodedStruct(parent, stream.pos, length);
   }
 }
+
+// A layout table's subtables name their coverages, class definitions and rule
+// sets by offset, many of them the same one. A decoded copy for each naming
+// cost a font that computes in its rules over a gigabyte: one with 1.4 million
+// rules named through 593 rule sets has 51,000 rules in its bytes
+// (https://theblazehen.github.io/texfont/). Nothing writes into what is
+// decoded, so each place is decoded once and handed to every one that names it.
+//
+// Only for a type that is reached through a pointer: what has been decoded
+// before does not move the stream on.
+export function shared(type) {
+  const decode = type.decode;
+  const fonts = new WeakMap(); // a stream's bytes -> position -> decoded
+  type.decode = function (stream, ...rest) {
+    let places = fonts.get(stream.buffer);
+    if (places === undefined) fonts.set(stream.buffer, (places = new Map()));
+    const at = stream.pos;
+    let value = places.get(at);
+    if (value === undefined) {
+      places.set(at, (value = decode.call(this, stream, ...rest)));
+    }
+    return value;
+  };
+  return type;
+}
